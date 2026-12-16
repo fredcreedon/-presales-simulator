@@ -1,0 +1,781 @@
+{
+  "examCode": "INFO8019-DEMO",
+  "scenario": {
+    "id": "celtic-coldchain-summative-demo",
+    "title": "Celtic ColdChain Logistics \u2014 Week 6 Summative Demo",
+    "version": "2.0",
+    "timing": {
+      "examMinutes": 50,
+      "warningMinutesLeft": 15,
+      "maxTurns": 14,
+      "minutesPerTurn": 3
+    },
+    "brief": {
+      "companyName": "Celtic ColdChain Logistics Ltd.",
+      "sector": "Temperature-Controlled B2B Food & Pharma Distribution (Ireland)",
+      "snapshot": "Celtic ColdChain operates 42 refrigerated trucks and two regional depots supplying major Irish supermarkets and regional hospital groups. Rapid post-2024 volume growth has strained their legacy warehouse ERP and manual temperature-audit routines. Management has invited your pre-sales team for a 45-minute discovery session with three buying-committee stakeholders to explore a modern telemetry, compliance reporting, and mobile dispatch platform. No formal RFP has been issued yet; your job is to diagnose root business pain, surface hidden technical or compliance blockers, qualify commercial feasibility (BANT), and recommend a defensible next step.",
+      "publicDrivers": [
+        "Expanded refrigerated fleet by 28% over 18 months across retail and pharma contracts",
+        "Increasing retail-buyer pressure for real-time cold-chain audit trails and ESG reporting",
+        "Legacy on-premise ERP approaching vendor support review next year"
+      ]
+    },
+    "scoring": {
+      "maxDiscoveryDepth": 25,
+      "maxQualification": 20,
+      "maxDiscipline": 15,
+      "situationSoftCap": 3,
+      "minQuestionsPerStakeholder": 2
+    },
+    "dossierConfig": {
+      "wordLimits": {
+        "quantifiedPain": 110,
+        "constraints": 85,
+        "bantEvidence": 45,
+        "verdictRationale": 130
+      },
+      "expectedVerdict": "CONDITIONAL"
+    },
+    "stakeholders": [
+      {
+        "id": "ops",
+        "name": "Ciara Nolan",
+        "role": "Head of Operations",
+        "department": "Fleet & Depot Operations",
+        "initials": "CN",
+        "accentColor": "#0f766e",
+        "initialRapport": 55,
+        "openingGreeting": "Thanks for making time. Between two busy depots and 42 refrigerated units on the road, my week disappears into compliance admin. Happy to walk you through what is happening on the floor."
+      },
+      {
+        "id": "it",
+        "name": "Ronan Gallagher",
+        "role": "IT & Security Manager",
+        "department": "Information Systems",
+        "initials": "RG",
+        "accentColor": "#334155",
+        "initialRapport": 45,
+        "openingGreeting": "Look, I will be upfront\u2014I have sat through three slick vendor demos this quarter that ignored our existing infrastructure. Keep it grounded in reality and we will get on fine."
+      },
+      {
+        "id": "cfo",
+        "name": "David Byrne",
+        "role": "Finance Director (CFO)",
+        "department": "Finance & Commercial",
+        "initials": "DB",
+        "accentColor": "#92400e",
+        "initialRapport": 45,
+        "openingGreeting": "I have a hard stop shortly, so let's stay focused on commercial reality. Operations wants new software every year\u2014I need to understand hard business impact before signing anything."
+      }
+    ],
+    "questions": [
+      {
+        "id": "ops_q1",
+        "stakeholderId": "ops",
+        "topic": "operations",
+        "text": "Could you briefly outline how your depot teams currently log and verify vehicle temperatures day to day?",
+        "layer": 1,
+        "requiresFlags": [],
+        "response": "Each truck has an older cab logger that dumps readings into a local spreadsheet when vehicles return to base. Dispatch supervisors check exceptions at shift handover and email PDF summaries to retail QA teams. It worked fine when we had twenty vans, but at forty-two trucks across two depots, manual checks are constantly falling behind.",
+        "pinnableQuotes": [
+          {
+            "id": "pq_ops_1",
+            "text": "Each truck has an older cab logger that dumps readings into a local spreadsheet when vehicles return to base.",
+            "suggestedBox": "pain"
+          }
+        ],
+        "unlocksFlags": [
+          "ops_baseline_known"
+        ],
+        "evaluation": {
+          "spin": "S",
+          "bant": "NONE",
+          "constraint": "NONE",
+          "isTrap": false,
+          "rapportDelta": 4,
+          "points": {
+            "discoveryDepth": 1.5,
+            "qualification": 0,
+            "discipline": 1
+          },
+          "coachingFeedback": "Solid Situation opener to establish baseline workflow. Keep Situation questions brief (3 max) so you move quickly into Problem and Implication."
+        }
+      },
+      {
+        "id": "ops_q2",
+        "stakeholderId": "ops",
+        "topic": "operations",
+        "text": "Where does that manual logging process break down most visibly during peak dispatch windows?",
+        "layer": 1,
+        "requiresFlags": [],
+        "response": "Friday afternoons are brutal. Three supervisors spend their entire evening reconciling missing USB logger downloads against paper delivery dockets before supermarket cut-offs. Worse, because we only spot temperature drifts after a truck returns, a faulty fridge unit can spoil an entire chilled load before anyone in dispatch even knows.",
+        "pinnableQuotes": [
+          {
+            "id": "pq_ops_2",
+            "text": "Three supervisors spend their entire evening reconciling missing USB logger downloads against paper delivery dockets before supermarket cut-offs.",
+            "suggestedBox": "pain"
+          },
+          {
+            "id": "pq_ops_3",
+            "text": "Because we only spot temperature drifts after a truck returns, a faulty fridge unit can spoil an entire chilled load before anyone in dispatch even knows.",
+            "suggestedBox": "pain"
+          }
+        ],
+        "unlocksFlags": [
+          "ops_manual_logs"
+        ],
+        "evaluation": {
+          "spin": "P",
+          "bant": "N",
+          "constraint": "NONE",
+          "isTrap": false,
+          "rapportDelta": 8,
+          "points": {
+            "discoveryDepth": 3,
+            "qualification": 2,
+            "discipline": 1.5
+          },
+          "coachingFeedback": "Strong Problem question! Uncovering the Friday reconciliation bottleneck and reactive spoilage detection unlocks deeper follow-ups with both Ciara and IT."
+        }
+      },
+      {
+        "id": "ops_q3",
+        "stakeholderId": "ops",
+        "topic": "operations",
+        "text": "How many depots and chilled loading bays are you running across the two sites?",
+        "layer": 1,
+        "requiresFlags": [],
+        "response": "Two regional depots\u2014twelve chilled bays in our main Cork hub and six in the Midlands cross-dock. Most of that is already in the brief we sent over, though our night-shift cross-docking volume has grown fastest since last autumn.",
+        "pinnableQuotes": [],
+        "unlocksFlags": [],
+        "evaluation": {
+          "spin": "S",
+          "bant": "NONE",
+          "constraint": "NONE",
+          "isTrap": false,
+          "rapportDelta": -2,
+          "points": {
+            "discoveryDepth": 0.5,
+            "qualification": 0,
+            "discipline": 0
+          },
+          "coachingFeedback": "Low-value Situation fact already implied by the Pre-Call Brief. Avoid spending scarce discovery turns on basic background statistics."
+        }
+      },
+      {
+        "id": "ops_q4",
+        "stakeholderId": "ops",
+        "topic": "commercials",
+        "text": "Who on the leadership team has final sign-off on a new operational system, and what is your own role in that decision?",
+        "layer": 1,
+        "requiresFlags": [],
+        "response": "I own the operational requirements and my team has to live with whatever we buy, so I have effective veto on usability. However, any capital spend over \u20ac15,000 goes through David Byrne in Finance, and anything touching core infrastructure needs Ronan's technical sign-off before it reaches the Board.",
+        "pinnableQuotes": [
+          {
+            "id": "pq_ops_4",
+            "text": "Any capital spend over \u20ac15,000 goes through David Byrne in Finance, and anything touching core infrastructure needs Ronan's technical sign-off before it reaches the Board.",
+            "suggestedBox": "bant"
+          }
+        ],
+        "unlocksFlags": [
+          "ops_authority_mapped"
+        ],
+        "evaluation": {
+          "spin": "S",
+          "bant": "A",
+          "constraint": "NONE",
+          "isTrap": false,
+          "rapportDelta": 5,
+          "points": {
+            "discoveryDepth": 1.5,
+            "qualification": 3,
+            "discipline": 1
+          },
+          "coachingFeedback": "Clean Authority qualification. You mapped the real multi-stakeholder buying committee without alienating Ciara."
+        }
+      },
+      {
+        "id": "ops_q5",
+        "stakeholderId": "ops",
+        "topic": "tech_compliance",
+        "text": "Our cloud IoT dashboard solves cold-chain visibility out of the box\u2014would your team like to see a 10-minute demo right now?",
+        "layer": 1,
+        "requiresFlags": [],
+        "response": "Slow down\u2014you haven't even asked what happens when our drivers lose mobile signal in rural West Cork or how our shift workers use scanners in sub-zero cold rooms. I really don't want another generic slide deck before you understand how our depots actually run.",
+        "pinnableQuotes": [],
+        "unlocksFlags": [],
+        "evaluation": {
+          "spin": "NONE",
+          "bant": "NONE",
+          "constraint": "NONE",
+          "isTrap": true,
+          "rapportDelta": -14,
+          "points": {
+            "discoveryDepth": 0,
+            "qualification": 0,
+            "discipline": -3
+          },
+          "coachingFeedback": "Trap: Premature pitching! Pushing a product demo before completing discovery immediately damages credibility and rapport."
+        }
+      },
+      {
+        "id": "ops_q6",
+        "stakeholderId": "ops",
+        "topic": "commercials",
+        "text": "If you could eliminate manual Friday reconciliation and catch temperature drifts in real time, what would that allow your team to focus on instead?",
+        "layer": 1,
+        "requiresFlags": [],
+        "response": "Honestly, it would let our supervisors get back to proactive route planning and onboarding two new pharma cold-chain clients we have had to put on hold. Right now we are turning away higher-margin hospital work because we can't guarantee live audit trails.",
+        "pinnableQuotes": [
+          {
+            "id": "pq_ops_6",
+            "text": "Right now we are turning away higher-margin hospital work because we can't guarantee live audit trails.",
+            "suggestedBox": "pain"
+          }
+        ],
+        "unlocksFlags": [
+          "ops_need_payoff"
+        ],
+        "evaluation": {
+          "spin": "N",
+          "bant": "N",
+          "constraint": "NONE",
+          "isTrap": false,
+          "rapportDelta": 8,
+          "points": {
+            "discoveryDepth": 3,
+            "qualification": 2,
+            "discipline": 1
+          },
+          "coachingFeedback": "Effective Need-Payoff question\u2014Ciara articulated the strategic upside (unlocking higher-margin pharma work) in her own words."
+        }
+      },
+      {
+        "id": "ops_l2_1",
+        "stakeholderId": "ops",
+        "topic": "operations",
+        "text": "Following up on those Friday reconciliations and spoiled loads\u2014have you estimated what the overtime and rejected deliveries cost you annually?",
+        "layer": 2,
+        "requiresFlags": [
+          "ops_manual_logs"
+        ],
+        "response": "Yes, I pulled the numbers last month. Between 14 hours a week of supervisor overtime\u2014roughly \u20ac22,000 a year\u2014and four rejected retail chilled loads last year costing \u20ac48,000 in write-offs and SLA penalties, we are bleeding around \u20ac70,000 annually purely from delayed visibility. David hasn't even seen the combined figure yet.",
+        "pinnableQuotes": [
+          {
+            "id": "pq_ops_l2_1",
+            "text": "Between 14 hours a week of supervisor overtime (\u20ac22,000/yr) and \u20ac48,000 in spoiled-load write-offs and SLA penalties, we are bleeding around \u20ac70,000 annually.",
+            "suggestedBox": "pain"
+          }
+        ],
+        "unlocksFlags": [
+          "ops_cost_quantified"
+        ],
+        "evaluation": {
+          "spin": "I",
+          "bant": "N",
+          "constraint": "NONE",
+          "isTrap": false,
+          "rapportDelta": 10,
+          "points": {
+            "discoveryDepth": 4.5,
+            "qualification": 2.5,
+            "discipline": 1.5
+          },
+          "coachingFeedback": "High-impact Implication follow-up! Quantifying \u20ac70k/year in hard losses gives you powerful ammunition to unlock Finance's real budget conversation."
+        }
+      },
+      {
+        "id": "ops_l2_2",
+        "stakeholderId": "ops",
+        "topic": "tech_compliance",
+        "text": "Ronan mentioned your legacy ERP creates manual workarounds on the floor\u2014how are drivers and diverse warehouse staff coping with the current handheld devices?",
+        "layer": 2,
+        "requiresFlags": [
+          "it_erp_bottleneck"
+        ],
+        "response": "Glad you asked\u2014most vendors ignore this. About 40% of our night-shift pickers speak English as a second language, and everyone wears thermal gloves in minus-18-degree chambers. Tiny touchscreen text and English-only error codes cause constant mis-scans. Any new mobile interface must support icon-led multilingual workflows, high-contrast large targets, and offline caching.",
+        "pinnableQuotes": [
+          {
+            "id": "pq_ops_l2_2",
+            "text": "Any new mobile interface must support icon-led multilingual workflows, high-contrast large targets for thermal gloves, and offline caching.",
+            "suggestedBox": "constraints"
+          }
+        ],
+        "unlocksFlags": [
+          "ops_accessibility_constraint"
+        ],
+        "evaluation": {
+          "spin": "I",
+          "bant": "NONE",
+          "constraint": "SUSTAINABILITY",
+          "isTrap": false,
+          "rapportDelta": 10,
+          "points": {
+            "discoveryDepth": 3.5,
+            "qualification": 2.5,
+            "discipline": 1.5
+          },
+          "coachingFeedback": "Excellent cross-stakeholder probe! Surfacing inclusive design, multilingual UX, and physical accessibility requirements prevents catastrophic rollout failure."
+        }
+      },
+      {
+        "id": "it_q1",
+        "stakeholderId": "it",
+        "topic": "tech_compliance",
+        "text": "What core systems currently handle warehouse dispatch, fleet tracking, and customer audit records?",
+        "layer": 1,
+        "requiresFlags": [],
+        "response": "Our backbone is an on-premise SQL-based warehouse ERP running on Windows Server, paired with standalone telematics boxes in the cabs. Nothing talks via modern REST APIs\u2014we rely on overnight SFTP batch scripts and CSV drops to push dispatch manifests to customers.",
+        "pinnableQuotes": [
+          {
+            "id": "pq_it_1",
+            "text": "Our backbone is an on-premise SQL-based warehouse ERP with no modern REST APIs; we rely on overnight SFTP batch scripts and CSV drops.",
+            "suggestedBox": "constraints"
+          }
+        ],
+        "unlocksFlags": [
+          "it_stack_known"
+        ],
+        "evaluation": {
+          "spin": "S",
+          "bant": "NONE",
+          "constraint": "TECH",
+          "isTrap": false,
+          "rapportDelta": 5,
+          "points": {
+            "discoveryDepth": 1.5,
+            "qualification": 1.5,
+            "discipline": 1
+          },
+          "coachingFeedback": "Good technical Situation baseline\u2014concise and directly relevant to solution architecture."
+        }
+      },
+      {
+        "id": "it_q2",
+        "stakeholderId": "it",
+        "topic": "tech_compliance",
+        "text": "What technical integration constraints or legacy bottlenecks worry you most if a new cloud platform connects to that ERP?",
+        "layer": 1,
+        "requiresFlags": [],
+        "response": "Two big ones. First, our ERP vendor locks the database schema\u2014we cannot install invasive agents on the production server, so any integration must use a lightweight read/write middleware bridge without downtime. Second, depot Wi-Fi drops inside insulated blast chillers, which already breaks our current handheld scanners.",
+        "pinnableQuotes": [
+          {
+            "id": "pq_it_2",
+            "text": "Our ERP vendor locks the database schema\u2014any integration must use a lightweight middleware bridge without invasive server agents.",
+            "suggestedBox": "constraints"
+          }
+        ],
+        "unlocksFlags": [
+          "it_erp_bottleneck"
+        ],
+        "evaluation": {
+          "spin": "P",
+          "bant": "NONE",
+          "constraint": "TECH",
+          "isTrap": false,
+          "rapportDelta": 9,
+          "points": {
+            "discoveryDepth": 3,
+            "qualification": 3,
+            "discipline": 1.5
+          },
+          "coachingFeedback": "Strong technical Problem question! Respecting Ronan's architecture constraints built major rapport and unlocked a follow-up with Ciara on handheld usability."
+        }
+      },
+      {
+        "id": "it_q3",
+        "stakeholderId": "it",
+        "topic": "tech_compliance",
+        "text": "Are there any energy efficiency, Scope 3 emissions, or environmental reporting requirements currently landing on your team?",
+        "layer": 1,
+        "requiresFlags": [],
+        "response": "Actually, yes\u2014and nobody on the sales side ever asks until it is too late. Our two largest supermarket retail clients now mandate monthly Scope 3 cold-chain energy and refrigerant-leak telemetry per pallet delivered. Right now we have zero automated way to correlate truck diesel and chiller kilowatt-hours with customer orders.",
+        "pinnableQuotes": [
+          {
+            "id": "pq_it_3",
+            "text": "Our two largest supermarket clients now mandate monthly Scope 3 cold-chain energy and refrigerant-leak telemetry per pallet delivered.",
+            "suggestedBox": "constraints"
+          }
+        ],
+        "unlocksFlags": [
+          "it_sustainability_mandate"
+        ],
+        "evaluation": {
+          "spin": "P",
+          "bant": "N",
+          "constraint": "SUSTAINABILITY",
+          "isTrap": false,
+          "rapportDelta": 8,
+          "points": {
+            "discoveryDepth": 2.5,
+            "qualification": 3,
+            "discipline": 1.5
+          },
+          "coachingFeedback": "Sharp discovery! Uncovering the Scope 3 retail ESG mandate surfaced a critical sustainability constraint and unlocked a commercial urgency follow-up with the CFO."
+        }
+      },
+      {
+        "id": "it_q4",
+        "stakeholderId": "it",
+        "topic": "commercials",
+        "text": "Could you tell me what exact capital budget Finance has set aside for this project?",
+        "layer": 1,
+        "requiresFlags": [],
+        "response": "You are asking the wrong person. David guards the capital budget tightly\u2014I only submit infrastructure sizing and security risk assessments once a scope looks viable.",
+        "pinnableQuotes": [],
+        "unlocksFlags": [],
+        "evaluation": {
+          "spin": "NONE",
+          "bant": "NONE",
+          "constraint": "NONE",
+          "isTrap": true,
+          "rapportDelta": -8,
+          "points": {
+            "discoveryDepth": 0,
+            "qualification": 0,
+            "discipline": -2
+          },
+          "coachingFeedback": "Trap: Role mismatch. Asking IT for Finance's budget wastes a turn and signals you didn't map stakeholder responsibilities."
+        }
+      },
+      {
+        "id": "it_q5",
+        "stakeholderId": "it",
+        "topic": "tech_compliance",
+        "text": "Do you have an IT security policy in place for cloud vendors?",
+        "layer": 1,
+        "requiresFlags": [],
+        "response": "Yes, of course we do\u2014EU data residency, ISO 27001 minimum, and SSO via Microsoft Entra ID. Standard baseline stuff.",
+        "pinnableQuotes": [],
+        "unlocksFlags": [],
+        "evaluation": {
+          "spin": "S",
+          "bant": "NONE",
+          "constraint": "TECH",
+          "isTrap": true,
+          "rapportDelta": -4,
+          "points": {
+            "discoveryDepth": 0.5,
+            "qualification": 0.5,
+            "discipline": -1
+          },
+          "coachingFeedback": "Closed yes/no question that produced a curt answer. Open-ended probing into specific data flows uncovers far deeper risks."
+        }
+      },
+      {
+        "id": "it_q6",
+        "stakeholderId": "it",
+        "topic": "operations",
+        "text": "If we proved a lightweight, non-invasive middleware connector in a small pilot first, what technical proof points would give you confidence to sign off?",
+        "layer": 1,
+        "requiresFlags": [],
+        "response": "Run a 4-week Proof of Concept on five trucks using read-only ERP sync, prove offline mobile buffering works inside the blast chiller, and hand me a clean Data Protection Impact Assessment plus EU-only hosting documentation. Do that cleanly and I will back the business case.",
+        "pinnableQuotes": [
+          {
+            "id": "pq_it_6",
+            "text": "Run a 4-week PoC on five trucks with read-only ERP sync, prove offline buffering, and provide a clean DPIA with EU-only hosting.",
+            "suggestedBox": "constraints"
+          }
+        ],
+        "unlocksFlags": [
+          "it_poc_criteria"
+        ],
+        "evaluation": {
+          "spin": "N",
+          "bant": "A",
+          "constraint": "TECH",
+          "isTrap": false,
+          "rapportDelta": 9,
+          "points": {
+            "discoveryDepth": 3,
+            "qualification": 2,
+            "discipline": 1.5
+          },
+          "coachingFeedback": "Textbook Need-Payoff for a skeptical technical gatekeeper\u2014Ronan just handed you his exact technical acceptance criteria for a conditional PoC!"
+        }
+      },
+      {
+        "id": "it_l2_1",
+        "stakeholderId": "it",
+        "topic": "tech_compliance",
+        "text": "Ciara mentioned supervisors manually export and email raw cab-logger CSVs to supermarkets every Friday\u2014does that create any GDPR or data privacy exposure?",
+        "layer": 2,
+        "requiresFlags": [
+          "ops_manual_logs"
+        ],
+        "response": "That is my biggest nightmare. Those raw cab CSVs bundle vehicle refrigeration logs together with driver names, shift start times, and continuous GPS location history\u2014personal data under GDPR. Emailing unredacted files to external retail QA teams without a Data Processing Agreement or data minimisation exposes us to a Data Protection Commission audit. Any solution must strip driver PII before customer sharing.",
+        "pinnableQuotes": [
+          {
+            "id": "pq_it_l2_1",
+            "text": "Raw cab CSVs bundle refrigeration logs with driver names and continuous GPS history\u2014emailing them externally creates GDPR / DPC exposure; any solution must strip driver PII.",
+            "suggestedBox": "constraints"
+          }
+        ],
+        "unlocksFlags": [
+          "it_gdpr_exposure"
+        ],
+        "evaluation": {
+          "spin": "I",
+          "bant": "NONE",
+          "constraint": "GDPR",
+          "isTrap": false,
+          "rapportDelta": 12,
+          "points": {
+            "discoveryDepth": 4.5,
+            "qualification": 3.5,
+            "discipline": 2
+          },
+          "coachingFeedback": "Outstanding cross-stakeholder Implication probe! Linking Ciara's Friday CSV habit to Ronan uncovered a major hidden GDPR / driver-telemetry compliance blocker."
+        }
+      },
+      {
+        "id": "it_l2_2",
+        "stakeholderId": "it",
+        "topic": "tech_compliance",
+        "text": "With those ERP constraints and the Scope 3 energy reporting mandate, what happens operationally if you delay replacing the CSV scripts for another year?",
+        "layer": 2,
+        "requiresFlags": [
+          "it_erp_bottleneck",
+          "it_sustainability_mandate"
+        ],
+        "response": "Honestly, my two-person IT team already spends 30% of its week babysitting broken SFTP jobs. If we try to bolt manual Scope 3 energy spreadsheets onto the same setup, we won't meet our audit SLAs\u2014and we will have zero capacity left for our mandatory security patching.",
+        "pinnableQuotes": [
+          {
+            "id": "pq_it_l2_2",
+            "text": "My two-person IT team already spends 30% of its week babysitting broken SFTP jobs, leaving no capacity to bolt on manual Scope 3 spreadsheets.",
+            "suggestedBox": "pain"
+          }
+        ],
+        "unlocksFlags": [
+          "it_capacity_strain"
+        ],
+        "evaluation": {
+          "spin": "I",
+          "bant": "N",
+          "constraint": "TECH",
+          "isTrap": false,
+          "rapportDelta": 8,
+          "points": {
+            "discoveryDepth": 3,
+            "qualification": 2,
+            "discipline": 1
+          },
+          "coachingFeedback": "Strong Implication question that links IT operational strain directly to compliance risk."
+        }
+      },
+      {
+        "id": "cfo_q1",
+        "stakeholderId": "cfo",
+        "topic": "commercials",
+        "text": "From a financial perspective, how do you evaluate technology investments and payback expectations right now?",
+        "layer": 1,
+        "requiresFlags": [],
+        "response": "We are disciplined on cash flow after financing eight new refrigerated trailers. I don't approve open-ended multi-year SaaS commitments without hard numbers\u2014I look for a clear Total Cost of Ownership over three years and realistic payback inside 14 months, backed by measurable cost savings or protected revenue.",
+        "pinnableQuotes": [
+          {
+            "id": "pq_cfo_1",
+            "text": "I look for a clear 3-year TCO and realistic payback inside 14 months, backed by measurable cost savings or protected revenue.",
+            "suggestedBox": "bant"
+          }
+        ],
+        "unlocksFlags": [
+          "cfo_roi_criteria"
+        ],
+        "evaluation": {
+          "spin": "S",
+          "bant": "B",
+          "constraint": "NONE",
+          "isTrap": false,
+          "rapportDelta": 7,
+          "points": {
+            "discoveryDepth": 1.5,
+            "qualification": 2.5,
+            "discipline": 1.5
+          },
+          "coachingFeedback": "Smart commercial opener\u2014speaks David's language (TCO and 14-month payback) instead of jumping straight into a blunt 'what's your budget?' question."
+        }
+      },
+      {
+        "id": "cfo_q2",
+        "stakeholderId": "cfo",
+        "topic": "commercials",
+        "text": "What is your maximum budget for this software so I know which pricing tier to quote you?",
+        "layer": 1,
+        "requiresFlags": [],
+        "response": "I never hand out a ceiling number before a vendor has proven there is a real business case. Every time someone asks that in minute two, their quote mysteriously lands five percent below whatever figure I give.",
+        "pinnableQuotes": [],
+        "unlocksFlags": [],
+        "evaluation": {
+          "spin": "NONE",
+          "bant": "NONE",
+          "constraint": "NONE",
+          "isTrap": true,
+          "rapportDelta": -12,
+          "points": {
+            "discoveryDepth": 0,
+            "qualification": 0,
+            "discipline": -3
+          },
+          "coachingFeedback": "Trap: Blunt early budget interrogation. Quantify the client's cost of inaction with Operations first, then earn the right to discuss budget envelopes."
+        }
+      },
+      {
+        "id": "cfo_q3",
+        "stakeholderId": "cfo",
+        "topic": "commercials",
+        "text": "Are there specific procurement cycles, board dates, or commercial milestones driving when any solution would need to go live?",
+        "layer": 1,
+        "requiresFlags": [],
+        "response": "Our Board Investment Committee meets every two months, with the next capital review in six weeks. Any major rollout also has to stay completely clear of our December retail peak freeze\u2014so realistically, a pilot would need to validate by late Q2 to hit full go-live in Q3.",
+        "pinnableQuotes": [
+          {
+            "id": "pq_cfo_3",
+            "text": "Next Board capital review is in six weeks; a pilot must validate by late Q2 to reach full go-live in Q3 before the December retail freeze.",
+            "suggestedBox": "bant"
+          }
+        ],
+        "unlocksFlags": [
+          "cfo_board_cycle"
+        ],
+        "evaluation": {
+          "spin": "S",
+          "bant": "T",
+          "constraint": "NONE",
+          "isTrap": false,
+          "rapportDelta": 6,
+          "points": {
+            "discoveryDepth": 1.5,
+            "qualification": 3,
+            "discipline": 1
+          },
+          "coachingFeedback": "Clean Timeline and Authority discovery\u2014identifying the 6-week Board window and December freeze frames a realistic implementation roadmap."
+        }
+      },
+      {
+        "id": "cfo_q4",
+        "stakeholderId": "cfo",
+        "topic": "tech_compliance",
+        "text": "Would you prefer RESTful API webhooks or an on-premise SQL staging table for syncing cold-chain readings?",
+        "layer": 1,
+        "requiresFlags": [],
+        "response": "I have no idea what a webhook is, and I don't have time to learn today. Take technical architecture questions to Ronan\u2014with me, stick to cash flow, risk, and contract impact.",
+        "pinnableQuotes": [],
+        "unlocksFlags": [],
+        "evaluation": {
+          "spin": "NONE",
+          "bant": "NONE",
+          "constraint": "NONE",
+          "isTrap": true,
+          "rapportDelta": -12,
+          "points": {
+            "discoveryDepth": 0,
+            "qualification": 0,
+            "discipline": -2.5
+          },
+          "coachingFeedback": "Trap: Technical jargon with a non-technical CFO. Tailoring discovery to each stakeholder's altitude is essential in B2B pre-sales."
+        }
+      },
+      {
+        "id": "cfo_q5",
+        "stakeholderId": "cfo",
+        "topic": "commercials",
+        "text": "Beyond upfront software licensing, what hidden implementation or ongoing operational costs tend to derail IT projects here?",
+        "layer": 1,
+        "requiresFlags": [],
+        "response": "Two things always bite us: surprise per-truck SIM data overages and paid consulting days when legacy ERP updates break custom connectors. Whatever we consider, I need transparent 3-year TCO including hardware mounting, training downtime, and support.",
+        "pinnableQuotes": [
+          {
+            "id": "pq_cfo_5",
+            "text": "I need transparent 3-year TCO covering SIM data costs, ERP connector maintenance, hardware mounting, and staff training downtime.",
+            "suggestedBox": "bant"
+          }
+        ],
+        "unlocksFlags": [
+          "cfo_tco_concerns"
+        ],
+        "evaluation": {
+          "spin": "P",
+          "bant": "B",
+          "constraint": "NONE",
+          "isTrap": false,
+          "rapportDelta": 8,
+          "points": {
+            "discoveryDepth": 2.5,
+            "qualification": 2,
+            "discipline": 1.5
+          },
+          "coachingFeedback": "Credible commercial Problem question\u2014acknowledging hidden TCO drivers positions you as a trusted advisor rather than a pushy rep."
+        }
+      },
+      {
+        "id": "cfo_l2_1",
+        "stakeholderId": "cfo",
+        "topic": "commercials",
+        "text": "Operations just quantified \u20ac70,000 a year in overtime and spoiled-load penalties from delayed visibility\u2014given your 14-month payback rule, what Year-1 funding envelope could that justify?",
+        "layer": 2,
+        "requiresFlags": [
+          "ops_cost_quantified"
+        ],
+        "response": "Hold on\u2014\u20ac70,000 combined? I saw the overtime line, not the full spoilage penalty tally. If a scoped solution demonstrably eliminates at least 75% of that leakage, I can ring-fence up to \u20ac65,000 for Year 1\u2014say \u20ac10,000 immediately for a gated Proof of Concept, with the remaining \u20ac55,000 released upon Board sign-off after Ronan confirms technical feasibility.",
+        "pinnableQuotes": [
+          {
+            "id": "pq_cfo_l2_1",
+            "text": "I can ring-fence up to \u20ac65,000 for Year 1\u2014\u20ac10,000 immediately for a gated PoC, with \u20ac55,000 released on Board sign-off once IT confirms feasibility.",
+            "suggestedBox": "bant"
+          }
+        ],
+        "unlocksFlags": [
+          "cfo_budget_real"
+        ],
+        "evaluation": {
+          "spin": "N",
+          "bant": "B",
+          "constraint": "NONE",
+          "isTrap": false,
+          "rapportDelta": 12,
+          "points": {
+            "discoveryDepth": 4,
+            "qualification": 4,
+            "discipline": 2
+          },
+          "coachingFeedback": "Masterclass cross-stakeholder synthesis! Using Ciara's quantified \u20ac70k pain unlocked David's real \u20ac65k phased budget (\u20ac10k PoC + \u20ac55k rollout)."
+        }
+      },
+      {
+        "id": "cfo_l2_2",
+        "stakeholderId": "cfo",
+        "topic": "commercials",
+        "text": "IT flagged that your two biggest supermarket clients now mandate monthly Scope 3 energy telemetry\u2014what is the financial exposure if you miss that requirement?",
+        "layer": 2,
+        "requiresFlags": [
+          "it_sustainability_mandate"
+        ],
+        "response": "That is the exact reason I agreed to this call. Those two retail contracts represent \u20ac1.2 million in annual recurring revenue, and both have ESG compliance clauses up for audit in Q3. Losing preferred-supplier status over missing Scope 3 data would wipe out our operating margin\u2014so compliance reporting before September is non-negotiable.",
+        "pinnableQuotes": [
+          {
+            "id": "pq_cfo_l2_2",
+            "text": "Those two retail contracts represent \u20ac1.2M ARR with ESG compliance clauses audited in Q3\u2014automated Scope 3 reporting before September is non-negotiable.",
+            "suggestedBox": "pain"
+          }
+        ],
+        "unlocksFlags": [
+          "cfo_timeline_hard"
+        ],
+        "evaluation": {
+          "spin": "I",
+          "bant": "T",
+          "constraint": "SUSTAINABILITY",
+          "isTrap": false,
+          "rapportDelta": 11,
+          "points": {
+            "discoveryDepth": 4,
+            "qualification": 3.5,
+            "discipline": 1.5
+          },
+          "coachingFeedback": "Huge Implication & Timeline breakthrough! Connecting Ronan's Scope 3 constraint to Finance revealed \u20ac1.2M ARR at stake before a hard September audit."
+        }
+      }
+    ],
+    "auditSalt": "0fb9e6c5c7fabd12dbd2d1fed75fbd6e"
+  }
+}
