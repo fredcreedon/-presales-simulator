@@ -188,7 +188,8 @@
   <div class="toolbar">
     <div><strong>INFO8019 Printable A4 Discovery Canvas</strong> — Double-Sided Black &amp; White</div>
     <div class="toolbar-actions">
-      <button class="btn btn-ghost" id="btn-load-demo">Fill from Demo Scenario</button>
+      <button class="btn btn-ghost" id="btn-load-crm">Fill: Cloud CRM</button>
+      <button class="btn btn-ghost" id="btn-load-cyber">Fill: Cybersecurity</button>
       <label class="btn btn-ghost" style="display:inline-block">
         Fill from Local .json
         <input type="file" id="file-scenario" accept=".json" style="display:none" />
@@ -415,15 +416,17 @@
       });
     }
 
-    document.getElementById("btn-load-demo").addEventListener("click", async () => {
+    async function loadBuiltIn(path) {
       try {
-        const res = await fetch("./scenarios/demo-coldchain.json");
+        const res = await fetch(path);
         if (!res.ok) throw new Error("Serve over HTTP(S) or use 'Fill from Local .json'.");
         populateScenario(await res.json());
       } catch (err) {
         alert(err.message);
       }
-    });
+    }
+    document.getElementById("btn-load-crm").addEventListener("click", () => loadBuiltIn("./scenarios/formative-crm.json"));
+    document.getElementById("btn-load-cyber").addEventListener("click", () => loadBuiltIn("./scenarios/formative-cybersecurity.json"));
 
     document.getElementById("file-scenario").addEventListener("change", async (e) => {
       const f = e.target.files?.[0];

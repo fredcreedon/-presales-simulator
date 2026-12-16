@@ -68,3 +68,11 @@ select:focus-visible {
     page-break-inside: avoid;
   }
 }
+
+@keyframes tutorialRing {
+  0%, 100% { box-shadow: 0 0 0 2px #0f766e, 0 0 0 5px rgba(15, 118, 110, 0.22); }
+  50% { box-shadow: 0 0 0 2px #0f766e, 0 0 0 9px rgba(15, 118, 110, 0.08); }
+}
+.tutorial-spotlight {
+  animation: tutorialRing 1.8s ease-in-out infinite;
+}

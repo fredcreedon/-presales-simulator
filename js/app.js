@@ -1,5 +1,5 @@
 // js/app.js
-// Zero-build UI controller for INFO8019 Pre-Sales Discovery Workbench (v2.0)
+// Zero-build UI controller for INFO8019 Pre-Sales Discovery Workbench (v2.1 BIS Edition)
 
 import {
   evaluateSession,
@@ -21,19 +21,34 @@ import {
 
 const appEl = document.getElementById("app");
 
+const FORMATIVE_CATALOG = [
+  {
+    id: "crm",
+    label: "Week 4 Practice: Cloud CRM & Pipeline Analytics (MunsterTech Staffing)",
+    path: "./scenarios/formative-crm.json",
+  },
+  {
+    id: "cyber",
+    label: "Week 5 Dress Rehearsal: Managed Cybersecurity & NIS2 (Lee Valley Precision)",
+    path: "./scenarios/formative-cybersecurity.json",
+  },
+];
+
 const state = {
   scenario: null,
   session: null,
-  setupMode: "formative", // "formative" | "summative"
+  setupMode: "tutorial", // "tutorial" | "formative" | "summative"
+  selectedFormativeId: "crm",
   setupError: "",
   setupLoading: false,
   customScenarioJson: null,
   customScenarioName: "",
-  topicFilter: "all", // "all" | "operations" | "tech_compliance" | "commercials"
+  topicFilter: "all",
   unseenUnlockStakeholders: new Set(),
   lastCoachingTurn: null,
   showBriefModal: false,
   showTranscriptModal: false,
+  showRulesModal: false,
   toastMessage: "",
   timerIntervalId: null,
 };
@@ -52,15 +67,15 @@ const BOX_LABELS = {
 };
 
 const BANT_META = [
-  { key: "B", label: "Budget", placeholder: "e.g., €65k Y1 envelope (€10k PoC + €55k rollout) if <14m payback" },
-  { key: "A", label: "Authority", placeholder: "e.g., CFO signs >€15k, IT holds security veto, Board approves full rollout" },
-  { key: "N", label: "Need", placeholder: "e.g., €70k/yr manual overtime & spoilage + €1.2M retail ESG risk" },
-  { key: "T", label: "Timeline", placeholder: "e.g., Board meets in 6 weeks; Scope 3 live before Q3 audit / Dec freeze" },
+  { key: "B", label: "Budget", placeholder: "e.g., €50k Y1 envelope (€6k pilot + €44k rollout) if <12m payback" },
+  { key: "A", label: "Authority", placeholder: "e.g., Finance & MD approve >€12k; IT holds GDPR/integration veto" },
+  { key: "N", label: "Need", placeholder: "e.g., €85k/yr lost renewals & admin + €950k pharma audit margin at risk" },
+  { key: "T", label: "Timeline", placeholder: "e.g., Q2 budget review in 5 weeks; live before Q3/September peak" },
 ];
 
 const VERDICT_META = {
   GO: { label: "GO — Proceed to Full Proposal", tone: "emerald" },
-  CONDITIONAL: { label: "CONDITIONAL — Scoped PoC / Clarify First", tone: "amber" },
+  CONDITIONAL: { label: "CONDITIONAL — Scoped Pilot / Clarify First", tone: "amber" },
   NO_GO: { label: "NO-GO — Qualify Out", tone: "rose" },
 };
 
@@ -91,6 +106,7 @@ function getRemainingExamSeconds() {
 
 function startTimerLoop() {
   stopTimer();
+  if (state.scenario?.isTutorial) return;
   state.timerIntervalId = setInterval(() => {
     if (!state.session || state.session.phase === "submitted") {
       stopTimer();
@@ -108,17 +124,42 @@ function startTimerLoop() {
   }, 1000);
 }
 
+function getActiveTutorialStep() {
+  const { scenario, session } = state;
+  if (!scenario?.isTutorial || !scenario.tutorialSteps || !session) return null;
+  const asked = new Set(session.turns.map((t) => t.questionId));
+  const pinned = new Set(session.pins.map((p) => p.quoteId));
+
+  for (const step of scenario.tutorialSteps) {
+    if (step.completionType === "ask_question" && !asked.has(step.highlightQuestionId)) {
+      return step;
+    }
+    if (step.completionType === "pin_quote" && !pinned.has(step.highlightQuoteId)) {
+      return step;
+    }
+    if (step.completionType === "move_to_writeup" && session.phase === "discovery") {
+      return step;
+    }
+  }
+  return null;
+}
+
 // =========================================================
 // SETUP & SCENARIO LOADING
 // =========================================================
 async function handleStartSession(e) {
   e.preventDefault();
   const form = e.target;
-  const studentId = form.studentId.value.trim().toUpperCase();
-  const studentName = form.studentName.value.trim();
+  const isTutorial = state.setupMode === "tutorial";
+  const studentId = isTutorial
+    ? "TUTORIAL"
+    : (form.studentId?.value || "").trim().toUpperCase();
+  const studentName = isTutorial
+    ? "Tutorial Walkthrough"
+    : (form.studentName?.value || "").trim();
   const examCode = (form.examCode?.value || "").trim();
 
-  if (!studentId || !studentName) {
+  if (!isTutorial && (!studentId || !studentName)) {
     state.setupError = "Please enter both your Student ID and Full Name.";
     render();
     return;
@@ -130,14 +171,23 @@ async function handleStartSession(e) {
 
   try {
     let scenario;
-    if (state.setupMode === "formative") {
+    let simMode = "formative";
+
+    if (isTutorial) {
+      const res = await fetch("./scenarios/tutorial-pos.json", { cache: "no-store" });
+      if (!res.ok) throw new Error("Could not load scenarios/tutorial-pos.json. Ensure the app is served over HTTP(S) or GitHub Pages.");
+      scenario = await res.json();
+      simMode = "formative";
+    } else if (state.setupMode === "formative") {
       if (state.customScenarioJson) {
         scenario = state.customScenarioJson;
       } else {
-        const res = await fetch("./scenarios/demo-coldchain.json", { cache: "no-store" });
-        if (!res.ok) throw new Error("Could not load scenarios/demo-coldchain.json. Ensure the app is served over HTTP(S) or GitHub Pages.");
+        const entry = FORMATIVE_CATALOG.find((c) => c.id === state.selectedFormativeId) || FORMATIVE_CATALOG[0];
+        const res = await fetch(entry.path, { cache: "no-store" });
+        if (!res.ok) throw new Error(`Could not load ${entry.path}. Ensure the app is served over HTTP(S) or GitHub Pages.`);
         scenario = await res.json();
       }
+      simMode = "formative";
     } else {
       if (!examCode) {
         throw new Error("Please enter the Summative Exam Code from the board.");
@@ -146,24 +196,22 @@ async function handleStartSession(e) {
       if (!res.ok) throw new Error("Could not load scenarios/week6-exam.enc.");
       const envelope = await res.json();
       scenario = await decryptScenarioEnvelope(envelope, examCode);
+      simMode = "summative";
     }
 
-    // Check localStorage crash recovery
-    const existing = loadSession(scenario.id, studentId, state.setupMode);
     let session;
-    if (existing) {
-      existing.examCode = examCode || existing.examCode || "";
-      session = existing;
-      showToast("Recovered your in-progress session automatically.");
+    if (isTutorial) {
+      session = createInitialSession({ scenario, studentId, studentName, mode: "formative" });
     } else {
-      session = createInitialSession({
-        scenario,
-        studentId,
-        studentName,
-        mode: state.setupMode,
-        examCode,
-      });
-      saveSession(session);
+      const existing = loadSession(scenario.id, studentId, simMode);
+      if (existing) {
+        existing.examCode = examCode || existing.examCode || "";
+        session = existing;
+        showToast("Recovered your in-progress session automatically.");
+      } else {
+        session = createInitialSession({ scenario, studentId, studentName, mode: simMode, examCode });
+        saveSession(session);
+      }
     }
 
     state.scenario = scenario;
@@ -179,6 +227,18 @@ async function handleStartSession(e) {
     state.setupError = err?.message || "Failed to start simulation.";
     render();
   }
+}
+
+function handleReturnToHome(targetMode = "formative") {
+  stopTimer();
+  state.scenario = null;
+  state.session = null;
+  state.setupMode = targetMode;
+  state.setupError = "";
+  state.showBriefModal = false;
+  state.showTranscriptModal = false;
+  state.showRulesModal = false;
+  render();
 }
 
 // =========================================================
@@ -225,13 +285,11 @@ function handleAskQuestion(questionId) {
     }
   }
 
-  saveSession(session);
+  if (!scenario.isTutorial) saveSession(session);
   render();
 
   const thread = document.getElementById("chat-thread");
-  if (thread) {
-    thread.scrollTop = thread.scrollHeight;
-  }
+  if (thread) thread.scrollTop = thread.scrollHeight;
 }
 
 function handleTogglePin(quoteId, questionId, stakeholderId) {
@@ -241,7 +299,7 @@ function handleTogglePin(quoteId, questionId, stakeholderId) {
   const existingIdx = session.pins.findIndex((p) => p.quoteId === quoteId);
   if (existingIdx >= 0) {
     session.pins.splice(existingIdx, 1);
-    saveSession(session);
+    if (!scenario.isTutorial) saveSession(session);
     render();
     return;
   }
@@ -259,7 +317,7 @@ function handleTogglePin(quoteId, questionId, stakeholderId) {
     text: quote.text,
     assignedBox: quote.suggestedBox || "pain",
   });
-  saveSession(session);
+  if (!scenario.isTutorial) saveSession(session);
   showToast("Evidence pinned to Discovery Dossier.");
 }
 
@@ -267,14 +325,14 @@ function handleReassignPin(quoteId, newBox) {
   const pin = state.session?.pins.find((p) => p.quoteId === quoteId);
   if (!pin) return;
   pin.assignedBox = newBox;
-  saveSession(state.session);
+  if (!state.scenario?.isTutorial) saveSession(state.session);
   render();
 }
 
 function handleRemovePin(quoteId) {
   if (!state.session) return;
   state.session.pins = state.session.pins.filter((p) => p.quoteId !== quoteId);
-  saveSession(state.session);
+  if (!state.scenario?.isTutorial) saveSession(state.session);
   render();
 }
 
@@ -282,7 +340,7 @@ function handleMoveToWriteup() {
   const { scenario, session } = state;
   if (!scenario || !session) return;
   const remaining = scenario.timing.maxTurns - session.turns.length;
-  if (remaining > 0) {
+  if (!scenario.isTutorial && remaining > 0) {
     const ok = window.confirm(
       `You still have ${remaining} discovery question${remaining === 1 ? "" : "s"} remaining. Moving to the 4-Box Dossier will lock the interview chat. Continue?`
     );
@@ -290,7 +348,7 @@ function handleMoveToWriteup() {
   }
   session.phase = "writeup";
   session.writeupStartedAtIso = new Date().toISOString();
-  saveSession(session);
+  if (!scenario.isTutorial) saveSession(session);
   render();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -298,6 +356,12 @@ function handleMoveToWriteup() {
 async function handleFinalizeSubmission() {
   const { scenario, session } = state;
   if (!scenario || !session) return;
+
+  if (scenario.isTutorial) {
+    handleReturnToHome("formative");
+    showToast("Tutorial complete! Enter your details to launch a full Formative scenario.");
+    return;
+  }
 
   if (!session.dossier.verdict) {
     showToast("Please select a Commercial Verdict (Go / Conditional / No-Go) in Box 4 before submitting.");
@@ -336,9 +400,11 @@ async function handleFinalizeSubmission() {
 
 function handleResetFormative() {
   if (!state.scenario || !state.session || state.session.mode !== "formative") return;
-  const ok = window.confirm("Reset this Formative practice run and start from Turn 0?");
+  const ok = window.confirm("Reset this practice run and start from Turn 0?");
   if (!ok) return;
-  clearSession(state.scenario.id, state.session.studentId, "formative");
+  if (!state.scenario.isTutorial) {
+    clearSession(state.scenario.id, state.session.studentId, "formative");
+  }
   state.session = createInitialSession({
     scenario: state.scenario,
     studentId: state.session.studentId,
@@ -347,7 +413,7 @@ function handleResetFormative() {
   });
   state.lastCoachingTurn = null;
   state.unseenUnlockStakeholders = new Set();
-  saveSession(state.session);
+  if (!state.scenario.isTutorial) saveSession(state.session);
   startTimerLoop();
   render();
 }
@@ -365,10 +431,7 @@ function buildStandaloneSubmissionHtml() {
     const list = session.pins.filter((p) => p.assignedBox === boxKey);
     if (!list.length) return `<p class="muted">No verbatim quotes pinned to this section.</p>`;
     return `<ul class="quote-list">${list
-      .map(
-        (p) =>
-          `<li>“${escapeHtml(p.text)}” <span class="quote-src">— ${escapeHtml(p.stakeholderName)}</span></li>`
-      )
+      .map((p) => `<li>“${escapeHtml(p.text)}” <span class="quote-src">— ${escapeHtml(p.stakeholderName)}</span></li>`)
       .join("")}</ul>`;
   };
 
@@ -383,8 +446,6 @@ function buildStandaloneSubmissionHtml() {
 
   const verdictInfo = VERDICT_META[session.dossier.verdict] || { label: "Not Selected" };
 
-  // Include readable qualitative data + signed cryptographic audit receipt in one JSON script tag
-  // so private-tools/lecturer-tools.html can verify hashes, replay scores, AND preview 4-box text!
   const submissionPacket = {
     schemaVersion: "2.0",
     studentId: session.studentId,
@@ -498,7 +559,7 @@ function buildStandaloneSubmissionHtml() {
     <div style="margin-top:4px;color:#64748b">Do not edit this file after download. Upload directly to the module LMS for Week 6 grading and retain a copy as your Week 9 Solution Presentation baseline.</div>
   </footer>
 
-  <script type="application/json" id="info8019-audit-receipt">${JSON.stringify(submissionPacket).replace(/</g, "\\u003c")}</script>
+  <script type="application/json" id="info8019-audit-receipt">${JSON.stringify(submissionPacket).replace(/</g, "\\u003c")}</scr` + `ipt>
 </body>
 </html>`;
 }
@@ -519,89 +580,167 @@ function handleDownloadSubmission() {
 }
 
 // =========================================================
+// RULES OF ENGAGEMENT COMPONENT (Used on Setup Gate + Modal)
+// =========================================================
+function renderRulesCardsHtml() {
+  return `
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+    <div class="p-3.5 rounded-lg bg-stone-50 border border-stone-200 space-y-1">
+      <div class="font-bold text-slate-900">1. Fixed Call Budget (14 Turns / 3 Roles)</div>
+      <p class="text-slate-600 leading-relaxed">You have 14 questions total across the entire buying committee (Operations/Sales, IT, and Finance). Speak to <strong>all three stakeholders</strong>—skipping a role costs Discipline marks and leaves blind spots.</p>
+    </div>
+    <div class="p-3.5 rounded-lg bg-teal-50/60 border border-teal-200 space-y-1">
+      <div class="font-bold text-teal-950">2. Cross-Stakeholder Unlocks (Layer 2)</div>
+      <p class="text-teal-900 leading-relaxed">Uncovering a real problem with one person unlocks hidden <strong>★ Follow-Up</strong> questions with another (e.g., bringing Operations' quantified loss to Finance unlocks their real budget). Watch for pulsing badges on the left rail.</p>
+    </div>
+    <div class="p-3.5 rounded-lg bg-amber-50/60 border border-amber-200 space-y-1">
+      <div class="font-bold text-amber-950">3. Credibility, Traps &amp; Diminishing Returns</div>
+      <p class="text-amber-900 leading-relaxed">Questions are grouped neutrally—no SPIN/BANT tags are shown. Asking more than 3 basic Situation questions yields diminishing returns. Pitching too early, using jargon with Finance, or asking the wrong role drops Rapport.</p>
+    </div>
+    <div class="p-3.5 rounded-lg bg-stone-50 border border-stone-200 space-y-1">
+      <div class="font-bold text-slate-900">4. The 60 / 40 Assessment Split</div>
+      <p class="text-slate-600 leading-relaxed"><strong>60% Automated:</strong> SPIN depth &amp; Layer 2 probes (25), BANT + Tech/GDPR/Sustainability constraints (20), Discipline &amp; rapport (15). <strong>40% Written Dossier:</strong> Pin verbatim quotes during calls, then complete the 4-Box Write-Up in the final 14 minutes.</p>
+    </div>
+  </div>`;
+}
+
+// =========================================================
 // RENDERING VIEWS
 // =========================================================
 function renderSetupGate() {
-  const isSummative = state.setupMode === "summative";
+  const mode = state.setupMode;
+  const isTutorial = mode === "tutorial";
+  const isFormative = mode === "formative";
+  const isSummative = mode === "summative";
+
   return `
   <div class="flex-1 flex items-center justify-center p-4 sm:p-8">
-    <div class="w-full max-w-xl bg-white border border-stone-200 rounded-xl shadow-sm overflow-hidden">
-      <div class="px-6 py-5 border-b border-stone-200 bg-stone-50/70">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-semibold uppercase tracking-wider text-teal-800 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded">INFO8019 • Technology Pre-Sales Practice</span>
-          <span class="text-xs text-slate-500">v2.0 Static Workbench</span>
-        </div>
-        <h1 class="mt-2.5 text-xl font-bold text-slate-900">Pre-Sales Discovery Simulator</h1>
-        <p class="mt-1 text-sm text-slate-600">Conduct structured multi-stakeholder B2B discovery using SPIN &amp; BANT, pin verbatim evidence, and produce your Discovery Dossier.</p>
-      </div>
-
-      <div class="p-6">
-        <div class="grid grid-cols-2 gap-2 p-1 bg-stone-100 rounded-lg mb-5" role="tablist">
-          <button type="button" data-action="set-mode" data-mode="formative"
-            class="py-2 px-3 rounded-md text-sm font-medium transition ${!isSummative ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}">
-            Formative Practice
-          </button>
-          <button type="button" data-action="set-mode" data-mode="summative"
-            class="py-2 px-3 rounded-md text-sm font-medium transition ${isSummative ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}">
-            Summative Lab Exam
-          </button>
+    <div class="w-full max-w-4xl space-y-5">
+      <div class="bg-white border border-stone-200 rounded-xl shadow-sm overflow-hidden">
+        <div class="px-6 py-5 border-b border-stone-200 bg-stone-50/70 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-teal-800 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded">INFO8019 • Technology Pre-Sales Practice</span>
+            <h1 class="mt-2 text-xl sm:text-2xl font-bold text-slate-900">Pre-Sales Discovery Workbench</h1>
+            <p class="mt-1 text-sm text-slate-600">Diagnose concrete B2B business problems (POS, CRM, ERP &amp; Cybersecurity), uncover hidden constraints, and qualify real opportunities.</p>
+          </div>
+          <a href="./printable-canvas.html" target="_blank" class="px-3 py-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-xs font-semibold text-teal-800">
+            🖨 Printable A4 Canvas ↗
+          </a>
         </div>
 
-        <div class="mb-5 text-xs rounded-lg p-3 border ${isSummative ? "bg-amber-50/70 border-amber-200 text-amber-900" : "bg-teal-50/60 border-teal-200 text-teal-900"}">
-          ${
-            isSummative
-              ? "<strong>Summative Exam Mode:</strong> Coaching tips, rapport meters, and automated rubric indicators are locked. You have 50 minutes to complete discovery, build your 4-Box Dossier, and upload the downloaded HTML receipt."
-              : "<strong>Formative Practice Mode:</strong> Includes live post-turn coaching, rapport meters, SPIN/BANT coverage hints, and a full Layer 2 debrief upon completion."
-          }
-        </div>
-
-        <form id="setup-form" class="space-y-4">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label for="studentId" class="block text-xs font-semibold text-slate-700 mb-1">Student ID</label>
-              <input id="studentId" name="studentId" type="text" required placeholder="e.g. R00123456"
-                class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400" />
+        <div class="p-6 space-y-6">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600">Rules of Engagement — Read Before Starting</h2>
+              <span class="text-[11px] text-slate-500">First time here? Start with the 5-minute Guided Tutorial below.</span>
             </div>
-            <div>
-              <label for="studentName" class="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
-              <input id="studentName" name="studentName" type="text" required placeholder="e.g. Aoife Murphy"
-                class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400" />
-            </div>
+            ${renderRulesCardsHtml()}
           </div>
 
-          ${
-            isSummative
-              ? `<div>
-                  <label for="examCode" class="block text-xs font-semibold text-slate-700 mb-1">Exam Access Code</label>
-                  <input id="examCode" name="examCode" type="text" required autocomplete="off" placeholder="Enter code from whiteboard (demo: INFO8019-DEMO)"
-                    class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm font-mono text-slate-900 placeholder:text-slate-400" />
-                </div>`
-              : `<div class="pt-1">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-medium text-slate-600">Scenario: <strong class="text-slate-800">${escapeHtml(state.customScenarioName || "Celtic ColdChain Logistics (Default)")}</strong></span>
-                    <label class="text-xs text-teal-700 hover:underline cursor-pointer font-medium">
-                      Load local .json
-                      <input type="file" id="custom-scenario-input" accept=".json" class="hidden" />
-                    </label>
+          <hr class="border-stone-200" />
+
+          <div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 p-1 bg-stone-100 rounded-lg mb-4" role="tablist">
+              <button type="button" data-action="set-mode" data-mode="tutorial"
+                class="py-2 px-3 rounded-md text-xs sm:text-sm font-semibold transition ${isTutorial ? "bg-white text-teal-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}">
+                1. Guided Tutorial (5 mins)
+              </button>
+              <button type="button" data-action="set-mode" data-mode="formative"
+                class="py-2 px-3 rounded-md text-xs sm:text-sm font-semibold transition ${isFormative ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}">
+                2. Formative Lab Practice
+              </button>
+              <button type="button" data-action="set-mode" data-mode="summative"
+                class="py-2 px-3 rounded-md text-xs sm:text-sm font-semibold transition ${isSummative ? "bg-white text-amber-950 shadow-sm" : "text-slate-600 hover:text-slate-900"}">
+                3. Summative Lab Exam
+              </button>
+            </div>
+
+            <form id="setup-form" class="space-y-4">
+              ${
+                isTutorial
+                  ? `<div class="p-4 rounded-lg bg-teal-50/70 border border-teal-200 text-xs text-teal-950 space-y-1.5">
+                      <div class="font-bold text-sm">Harbour Bakehouse — Cloud POS Upgrade (5-Step Interactive Walkthrough)</div>
+                      <p>No timer and no marks recorded. An on-screen coach guides you step-by-step through asking a Problem question, pinning verbatim evidence, triggering a cross-stakeholder Layer 2 unlock, seeing how traps impact rapport, and comparing a <strong>Weak vs. Strong</strong> 4-Box Dossier.</p>
+                    </div>`
+                  : `
+                  <div class="text-xs rounded-lg p-3 border ${isSummative ? "bg-amber-50/70 border-amber-200 text-amber-950" : "bg-stone-50 border-stone-200 text-slate-700"}">
+                    ${
+                      isSummative
+                        ? "<strong>Summative Lab Exam (50 mins):</strong> Live coaching, rapport gauges, and automated score trackers are locked. Decrypt the exam using the code on the board, map clues on your printed A4 Canvas, and upload the downloaded HTML receipt."
+                        : "<strong>Formative Practice Mode:</strong> Full live post-turn coaching, rapport gauges, SPIN/BANT coverage tracker, and a Layer 2 debrief upon completion."
+                    }
                   </div>
-                </div>`
-          }
 
-          ${
-            state.setupError
-              ? `<div class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800">${escapeHtml(state.setupError)}</div>`
-              : ""
-          }
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label for="studentId" class="block text-xs font-semibold text-slate-700 mb-1">Student ID</label>
+                      <input id="studentId" name="studentId" type="text" required placeholder="e.g. R00123456"
+                        class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400" />
+                    </div>
+                    <div>
+                      <label for="studentName" class="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+                      <input id="studentName" name="studentName" type="text" required placeholder="e.g. Aoife Murphy"
+                        class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400" />
+                    </div>
+                  </div>`
+              }
 
-          <button type="submit" ${state.setupLoading ? "disabled" : ""}
-            class="w-full py-2.5 px-4 rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-semibold transition">
-            ${state.setupLoading ? "Decrypting & Loading Scenario…" : isSummative ? "Unlock & Begin 1-Hour Exam" : "Launch Discovery Workbench"}
-          </button>
-        </form>
+              ${
+                isFormative
+                  ? `<div class="space-y-2">
+                      <div class="flex items-center justify-between">
+                        <label for="formative-select" class="text-xs font-semibold text-slate-700">Choose BIS Practice Scenario</label>
+                        <label class="text-xs text-teal-700 hover:underline cursor-pointer font-medium">
+                          Or load custom .json
+                          <input type="file" id="custom-scenario-input" accept=".json" class="hidden" />
+                        </label>
+                      </div>
+                      ${
+                        state.customScenarioName
+                          ? `<div class="flex items-center justify-between p-2.5 rounded-lg bg-teal-50 border border-teal-200 text-xs">
+                              <span>Custom JSON loaded: <strong>${escapeHtml(state.customScenarioName)}</strong></span>
+                              <button type="button" data-action="clear-custom-json" class="text-rose-700 hover:underline font-medium">Use built-in</button>
+                            </div>`
+                          : `<select id="formative-select" data-action="select-formative-scenario" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-slate-800">
+                              ${FORMATIVE_CATALOG.map(
+                                (item) => `<option value="${item.id}" ${state.selectedFormativeId === item.id ? "selected" : ""}>${escapeHtml(item.label)}</option>`
+                              ).join("")}
+                            </select>`
+                      }
+                    </div>`
+                  : ""
+              }
 
-        <div class="mt-5 pt-4 border-t border-stone-200 flex items-center justify-between text-xs text-slate-500">
-          <span>Session auto-saves locally on every turn.</span>
-          <a href="./printable-canvas.html" target="_blank" class="text-teal-700 hover:underline font-medium">Open Printable A4 Canvas ↗</a>
+              ${
+                isSummative
+                  ? `<div>
+                      <label for="examCode" class="block text-xs font-semibold text-slate-700 mb-1">Exam Access Code</label>
+                      <input id="examCode" name="examCode" type="text" required autocomplete="off" placeholder="Enter code from whiteboard (demo: INFO8019-ERP26)"
+                        class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm font-mono text-slate-900 placeholder:text-slate-400" />
+                    </div>`
+                  : ""
+              }
+
+              ${
+                state.setupError
+                  ? `<div class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800">${escapeHtml(state.setupError)}</div>`
+                  : ""
+              }
+
+              <button type="submit" ${state.setupLoading ? "disabled" : ""}
+                class="w-full py-2.5 px-4 rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-semibold transition">
+                ${
+                  state.setupLoading
+                    ? "Loading & Decrypting Scenario…"
+                    : isTutorial
+                    ? "Start 5-Minute Guided Tutorial →"
+                    : isSummative
+                    ? "Unlock & Begin 1-Hour Summative Exam"
+                    : "Launch Formative Discovery Workbench"
+                }
+              </button>
+            </form>
+          </div>
         </div>
       </div>
     </div>
@@ -610,6 +749,7 @@ function renderSetupGate() {
 
 function renderTopBar(score) {
   const { scenario, session } = state;
+  const isTutorial = Boolean(scenario.isTutorial);
   const isFormative = session.mode === "formative";
   const isDiscovery = session.phase === "discovery";
   const maxTurns = scenario.timing.maxTurns;
@@ -617,23 +757,31 @@ function renderTopBar(score) {
   const minsRemaining = Math.max(0, (maxTurns - turnsUsed) * scenario.timing.minutesPerTurn);
   const examRemSec = getRemainingExamSeconds();
   const isWarning = examRemSec <= (scenario.timing.warningMinutesLeft ?? 15) * 60;
+  const tutStep = getActiveTutorialStep();
+  const highlightWriteupBtn = isTutorial && tutStep?.completionType === "move_to_writeup";
 
   return `
   <header class="no-print sticky top-0 z-20 bg-white border-b border-stone-200 px-4 py-2.5">
     <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
-        <span class="px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wide ${isFormative ? "bg-teal-50 text-teal-800 border border-teal-200" : "bg-amber-50 text-amber-900 border border-amber-300"}">
-          ${isFormative ? "Formative" : "Summative Exam"}
+        <span class="px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wide ${
+          isTutorial
+            ? "bg-indigo-50 text-indigo-800 border border-indigo-200"
+            : isFormative
+            ? "bg-teal-50 text-teal-800 border border-teal-200"
+            : "bg-amber-50 text-amber-900 border border-amber-300"
+        }">
+          ${isTutorial ? "Guided Tutorial" : isFormative ? "Formative" : "Summative Exam"}
         </span>
         <div class="truncate">
           <div class="text-sm font-bold text-slate-900 truncate">${escapeHtml(scenario.brief.companyName)}</div>
-          <div class="text-[11px] text-slate-500 truncate">${escapeHtml(session.studentName)} (${escapeHtml(session.studentId)})</div>
+          <div class="text-[11px] text-slate-500 truncate">${escapeHtml(session.studentName)}${isTutorial ? "" : ` (${escapeHtml(session.studentId)})`}</div>
         </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
         ${
-          session.phase !== "submitted"
+          !isTutorial && session.phase !== "submitted"
             ? `<div class="flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs ${isWarning ? "bg-amber-100 text-amber-900 border-amber-300 font-semibold" : "bg-slate-100 text-slate-700 border-slate-200"}" title="Real-time 50-minute lab session clock">
                 <span class="text-[10px] uppercase tracking-wider opacity-75">Lab Clock</span>
                 <span id="exam-timer-pill" class="font-mono">${formatDuration(examRemSec)}</span>
@@ -641,11 +789,16 @@ function renderTopBar(score) {
             : ""
         }
 
-        <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-stone-100 border border-stone-200 text-xs text-slate-700" title="Simulated B2B meeting turns remaining">
+        <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-stone-100 border border-stone-200 text-xs text-slate-700">
           <span class="text-[10px] uppercase tracking-wider text-slate-500">Meeting</span>
           <span class="font-semibold">${turnsUsed}/${maxTurns} turns</span>
           <span class="text-slate-400">(${minsRemaining}m left)</span>
         </div>
+
+        <button type="button" data-action="toggle-rules"
+          class="px-2.5 py-1 rounded-md border border-stone-300 bg-white hover:bg-stone-50 text-xs font-medium text-slate-700">
+          Rules
+        </button>
 
         <button type="button" data-action="toggle-brief"
           class="px-2.5 py-1 rounded-md border border-stone-300 bg-white hover:bg-stone-50 text-xs font-medium text-slate-700">
@@ -653,7 +806,12 @@ function renderTopBar(score) {
         </button>
 
         ${
-          isFormative && session.phase !== "submitted"
+          isTutorial
+            ? `<button type="button" data-action="exit-to-home"
+                class="px-2.5 py-1 rounded-md border border-stone-300 bg-white hover:bg-stone-50 text-xs font-medium text-slate-600">
+                Exit Tutorial
+              </button>`
+            : isFormative && session.phase !== "submitted"
             ? `<button type="button" data-action="reset-formative"
                 class="px-2.5 py-1 rounded-md border border-stone-300 bg-white hover:bg-rose-50 hover:text-rose-700 text-xs font-medium text-slate-600">
                 Reset
@@ -664,7 +822,7 @@ function renderTopBar(score) {
         ${
           isDiscovery
             ? `<button type="button" data-action="move-to-writeup"
-                class="px-3 py-1.5 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold shadow-sm">
+                class="px-3 py-1.5 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold shadow-sm ${highlightWriteupBtn ? "tutorial-spotlight" : ""}">
                 Move to 4-Box Write-Up →
               </button>`
             : session.phase === "writeup"
@@ -679,16 +837,39 @@ function renderTopBar(score) {
   </header>`;
 }
 
+function renderTutorialBanner() {
+  const step = getActiveTutorialStep();
+  if (!state.scenario?.isTutorial) return "";
+  if (!step && state.session.phase === "discovery") {
+    return `<div class="no-print bg-indigo-900 text-white px-4 py-2.5 text-xs">
+      <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2">
+        <span><strong>Tutorial Discovery Complete!</strong> Click <em>Move to 4-Box Write-Up →</em> above to preview Weak vs. Strong Dossier examples.</span>
+      </div>
+    </div>`;
+  }
+  if (!step) return "";
+  return `
+  <div class="no-print bg-indigo-900 text-white px-4 py-3 border-b border-indigo-700">
+    <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-start sm:items-center gap-3">
+        <span class="px-2 py-0.5 rounded bg-indigo-500/40 border border-indigo-400 text-[11px] font-bold shrink-0">${escapeHtml(step.title)}</span>
+        <span class="text-xs sm:text-sm text-indigo-50">${escapeHtml(step.instruction)}</span>
+      </div>
+    </div>
+  </div>`;
+}
+
 function renderDiscoveryWorkbench(score) {
   const { scenario, session } = state;
   const isFormative = session.mode === "formative";
+  const isTutorial = Boolean(scenario.isTutorial);
+  const tutStep = getActiveTutorialStep();
   const askedIds = session.turns.map((t) => t.questionId);
   const activeStakeholder =
     scenario.stakeholders.find((s) => s.id === session.activeStakeholderId) ||
     scenario.stakeholders[0];
   const turnsExhausted = session.turns.length >= scenario.timing.maxTurns;
 
-  // Left Rail: Buying Committee
   const stakeholderCards = scenario.stakeholders
     .map((s) => {
       const isActive = s.id === activeStakeholder.id;
@@ -697,11 +878,15 @@ function renderDiscoveryWorkbench(score) {
       const available = getAvailableQuestions(scenario, s.id, askedIds);
       const hasLayer2Ready = available.some((q) => q.layer === 2);
       const showNewBadge = state.unseenUnlockStakeholders.has(s.id) || (hasLayer2Ready && !isActive);
+      const spotlightStakeholder =
+        isTutorial && tutStep?.targetStakeholderId === s.id && !isActive;
 
       return `
       <button type="button" data-action="select-stakeholder" data-stakeholder-id="${escapeHtml(s.id)}"
         class="w-full text-left p-3 rounded-lg border transition ${
-          isActive
+          spotlightStakeholder
+            ? "bg-teal-50 border-teal-600 tutorial-spotlight"
+            : isActive
             ? "bg-teal-50/70 border-teal-500 ring-1 ring-teal-500/30"
             : "bg-white border-stone-200 hover:border-stone-300 hover:bg-stone-50"
         }">
@@ -741,7 +926,6 @@ function renderDiscoveryWorkbench(score) {
     })
     .join("");
 
-  // Centre Stage: Conversation Thread for active stakeholder
   const activeTurns = session.turns.filter((t) => t.stakeholderId === activeStakeholder.id);
   const pinnedIds = new Set(session.pins.map((p) => p.quoteId));
 
@@ -762,11 +946,14 @@ function renderDiscoveryWorkbench(score) {
         const pinButtons = (q.pinnableQuotes || [])
           .map((pq) => {
             const isPinned = pinnedIds.has(pq.id);
+            const spotlightPin = isTutorial && tutStep?.highlightQuoteId === pq.id && !isPinned;
             return `
             <button type="button" data-action="toggle-pin" data-quote-id="${escapeHtml(pq.id)}" data-question-id="${escapeHtml(q.id)}" data-stakeholder-id="${escapeHtml(activeStakeholder.id)}"
               class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium transition ${
                 isPinned
                   ? "bg-teal-700 border-teal-700 text-white"
+                  : spotlightPin
+                  ? "bg-teal-50 border-teal-600 text-teal-900 font-semibold tutorial-spotlight"
                   : "bg-white border-stone-300 text-slate-700 hover:border-teal-500 hover:text-teal-800"
               }">
               <span>${isPinned ? "✓ Pinned to Dossier" : "📌 Pin Evidence:"}</span>
@@ -797,7 +984,6 @@ function renderDiscoveryWorkbench(score) {
       .join("")}
   `;
 
-  // Formative Post-Turn Coaching Card (strictly hidden in Summative mode)
   let coachingHtml = "";
   if (isFormative && state.lastCoachingTurn) {
     const cq = scenario.questions.find((q) => q.id === state.lastCoachingTurn.questionId);
@@ -831,7 +1017,6 @@ function renderDiscoveryWorkbench(score) {
     }
   }
 
-  // Disguised Question Deck (neutral topic tabs, zero SPIN/BANT labels)
   const availableForStakeholder = getAvailableQuestions(scenario, activeStakeholder.id, askedIds);
   const filteredQuestions =
     state.topicFilter === "all"
@@ -868,31 +1053,35 @@ function renderDiscoveryWorkbench(score) {
         No remaining questions in this topic for ${escapeHtml(activeStakeholder.name)}. Switch topic tabs or interview another stakeholder to unlock cross-stakeholder follow-ups.
       </div>`
     : filteredQuestions
-        .map(
-          (q) => `
+        .map((q) => {
+          const spotlightQ = isTutorial && tutStep?.highlightQuestionId === q.id;
+          return `
           <button type="button" data-action="ask-question" data-question-id="${escapeHtml(q.id)}"
             class="w-full text-left p-3 rounded-lg border transition group ${
-              q.layer === 2
+              spotlightQ
+                ? "bg-teal-50 border-teal-600 tutorial-spotlight"
+                : q.layer === 2
                 ? "bg-teal-50/50 border-teal-300 hover:bg-teal-50 hover:border-teal-500"
                 : "bg-white border-stone-200 hover:border-slate-400 hover:bg-stone-50"
             }">
             <div class="flex items-start justify-between gap-2">
               <span class="text-xs sm:text-sm text-slate-800 group-hover:text-slate-950 leading-snug">${escapeHtml(q.text)}</span>
               ${
-                q.layer === 2
+                spotlightQ
+                  ? `<span class="shrink-0 px-2 py-0.5 rounded bg-indigo-700 text-white text-[10px] font-semibold">Click Next</span>`
+                  : q.layer === 2
                   ? `<span class="shrink-0 px-2 py-0.5 rounded bg-teal-700 text-white text-[10px] font-semibold">Follow-Up</span>`
                   : ""
               }
             </div>
-          </button>`
-        )
+          </button>`;
+        })
         .join("");
 
-  // Right Rail: Discovery Notebook (Formative progress + Pinned Evidence)
   const formativeTrackerHtml = isFormative
     ? `<div class="p-3.5 border-b border-stone-200 bg-stone-50/70 space-y-2.5">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Formative Tracker</span>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-600">${isTutorial ? "Tutorial Tracker" : "Formative Tracker"}</span>
           <span class="text-xs font-bold text-teal-800">${score.totalAuto}/${score.maxTotalAuto} auto</span>
         </div>
         <div class="grid grid-cols-4 gap-1 text-center text-[11px]">
@@ -940,10 +1129,7 @@ function renderDiscoveryWorkbench(score) {
               <select data-action="reassign-pin" data-quote-id="${escapeHtml(pin.quoteId)}"
                 class="text-[11px] rounded border border-stone-300 bg-stone-50 px-1.5 py-0.5 text-slate-700">
                 ${Object.entries(BOX_LABELS)
-                  .map(
-                    ([k, lbl]) =>
-                      `<option value="${k}" ${pin.assignedBox === k ? "selected" : ""}>${lbl}</option>`
-                  )
+                  .map(([k, lbl]) => `<option value="${k}" ${pin.assignedBox === k ? "selected" : ""}>${lbl}</option>`)
                   .join("")}
               </select>
               <button type="button" data-action="remove-pin" data-quote-id="${escapeHtml(pin.quoteId)}"
@@ -954,13 +1140,13 @@ function renderDiscoveryWorkbench(score) {
           .join("");
 
   return `
+  ${renderTutorialBanner()}
   <main class="flex-1 max-w-[1440px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 min-h-0">
-    <!-- Left Rail: Buying Committee -->
     <aside class="lg:col-span-3 flex flex-col gap-3">
       <div class="bg-white border border-stone-200 rounded-xl p-3.5 space-y-2.5">
         <div class="flex items-center justify-between">
           <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600">Buying Committee</h2>
-          <span class="text-[11px] text-slate-400">3 Stakeholders</span>
+          <span class="text-[11px] text-slate-400">${scenario.stakeholders.length} Stakeholders</span>
         </div>
         <div class="space-y-2">${stakeholderCards}</div>
       </div>
@@ -968,15 +1154,14 @@ function renderDiscoveryWorkbench(score) {
       <div class="bg-white border border-stone-200 rounded-xl p-3.5 text-xs text-slate-600 space-y-1.5">
         <div class="font-semibold text-slate-800">Discovery Discipline</div>
         <ul class="list-disc pl-4 space-y-1 text-[11.5px]">
-          <li>Interview all three stakeholders to uncover competing priorities.</li>
-          <li>Clues from one role unlock deeper follow-up questions with others.</li>
+          <li>Interview every stakeholder to uncover competing priorities.</li>
+          <li>Clues from one role unlock deeper <strong>Follow-Up</strong> questions with others.</li>
           <li>Watch the Lab Clock—leave ~14 minutes for your 4-Box Write-Up.</li>
         </ul>
       </div>
     </aside>
 
-    <!-- Centre Stage: Chat + Disguised Question Deck -->
-    <section class="lg:col-span-6 bg-white border border-stone-200 rounded-xl flex flex-col overflow-hidden lg:h-[calc(100vh-100px)]">
+    <section class="lg:col-span-6 bg-white border border-stone-200 rounded-xl flex flex-col overflow-hidden lg:h-[calc(100vh-140px)]">
       <div class="px-4 py-3 border-b border-stone-200 flex items-center justify-between bg-stone-50/60">
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white" style="background:${escapeHtml(activeStakeholder.accentColor)}">
@@ -1007,8 +1192,7 @@ function renderDiscoveryWorkbench(score) {
       </div>
     </section>
 
-    <!-- Right Rail: Live Discovery Notebook -->
-    <aside class="lg:col-span-3 bg-white border border-stone-200 rounded-xl flex flex-col overflow-hidden lg:h-[calc(100vh-100px)]">
+    <aside class="lg:col-span-3 bg-white border border-stone-200 rounded-xl flex flex-col overflow-hidden lg:h-[calc(100vh-140px)]">
       ${formativeTrackerHtml}
       <div class="p-3.5 flex-1 overflow-y-auto workbench-scroll space-y-2.5 bg-stone-50/30">
         <div class="flex items-center justify-between">
@@ -1023,6 +1207,7 @@ function renderDiscoveryWorkbench(score) {
 
 function renderDossierBuilder() {
   const { scenario, session } = state;
+  const isTutorial = Boolean(scenario.isTutorial);
   const limits = scenario.dossierConfig.wordLimits;
   const d = session.dossier;
 
@@ -1065,9 +1250,35 @@ function renderDossierBuilder() {
           )
           .join("");
 
+  const tutorialComparisonCard = isTutorial
+    ? `<div class="bg-indigo-50 border-2 border-indigo-300 rounded-xl p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-800">Tutorial Step 5 — How the 40% Qualitative Dossier Is Graded</span>
+            <h2 class="text-sm font-bold text-indigo-950">Weak vs. Strong Box 1 Example (Harbour Bakehouse)</h2>
+          </div>
+          <button type="button" data-action="finalize-submission"
+            class="px-4 py-2 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-semibold">
+            Finish Tutorial &amp; Launch Real Scenario →
+          </button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-lg bg-white border border-rose-200 space-y-1">
+            <div class="font-bold text-rose-800">✗ Weak Answer (5/15 marks)</div>
+            <p class="text-slate-600">“Their tills are old and slow and queues get long at lunch. They should buy our cloud POS system to speed up the cafés.”</p>
+            <div class="text-[11px] text-rose-700 pt-1">Why it loses marks: No quantified euro cost, no cross-stakeholder synthesis, and jumps straight to pitching.</div>
+          </div>
+          <div class="p-3 rounded-lg bg-white border border-emerald-300 space-y-1">
+            <div class="font-bold text-emerald-800">✓ Strong Answer (14/15 marks)</div>
+            <p class="text-slate-700">“Disconnected card terminals and manual menu updates create 6-minute lunch queues and till mis-keys (Aoife), driving ~€14,000/yr in cash-up discrepancies, lost trade, and 5 hrs/wk of Sunday Xero re-typing (Mark). Against an €8k budget, payback sits inside 7 months.”</p>
+            <div class="text-[11px] text-emerald-700 pt-1">Why it scores high: Synthesises both stakeholders, cites exact pinned numbers, and links directly to ROI.</div>
+          </div>
+        </div>
+      </div>`
+    : "";
+
   return `
   <main class="flex-1 max-w-[1320px] w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-5">
-    <!-- Left Column: Pinned Evidence Bank -->
     <aside class="lg:col-span-4 space-y-3">
       <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-950">
         <strong>Interview Chat Locked</strong> — Use your pinned quotes, printed A4 canvas, and the <em>Review Transcripts</em> drawer to complete the 4-Box Discovery Dossier below.
@@ -1081,9 +1292,9 @@ function renderDossierBuilder() {
       </div>
     </aside>
 
-    <!-- Right Column: 4-Box Discovery Dossier -->
     <section class="lg:col-span-8 space-y-4">
-      <!-- Box 1 -->
+      ${tutorialComparisonCard}
+
       <div class="bg-white border border-stone-200 rounded-xl p-5">
         <div class="flex items-center justify-between mb-1.5">
           <h2 class="text-sm font-bold text-slate-900">Box 1: Quantified Business Pain &amp; Impact</h2>
@@ -1096,20 +1307,18 @@ function renderDossierBuilder() {
         ${attachedPreview("pain")}
       </div>
 
-      <!-- Box 2 -->
       <div class="bg-white border border-stone-200 rounded-xl p-5">
         <div class="flex items-center justify-between mb-1.5">
           <h2 class="text-sm font-bold text-slate-900">Box 2: Technical, GDPR &amp; Sustainability Constraints</h2>
           <span id="wc-constraints" class="text-xs font-mono ${constWords > limits.constraints ? "text-rose-600 font-bold" : "text-slate-500"}">${constWords} / ${limits.constraints} words</span>
         </div>
-        <p class="text-xs text-slate-500 mb-2.5">Document legacy architecture limits, data privacy/GDPR risks, accessibility needs, and ESG mandates.</p>
+        <p class="text-xs text-slate-500 mb-2.5">Document legacy architecture limits, data privacy/GDPR risks, accessibility needs, and ESG/compliance mandates.</p>
         <textarea data-dossier-field="constraintsSummary" rows="3"
           placeholder="Summarise the key technical integration, GDPR, accessibility, and sustainability blockers uncovered…"
           class="w-full rounded-lg border border-stone-300 p-3 text-sm text-slate-900">${escapeHtml(d.constraintsSummary)}</textarea>
         ${attachedPreview("constraints")}
       </div>
 
-      <!-- Box 3 -->
       <div class="bg-white border border-stone-200 rounded-xl p-5">
         <h2 class="text-sm font-bold text-slate-900 mb-1">Box 3: BANT Commercial Qualification Matrix</h2>
         <p class="text-xs text-slate-500 mb-3">Rate each dimension based strictly on confirmed evidence and add a concise supporting note.</p>
@@ -1148,7 +1357,6 @@ function renderDossierBuilder() {
         ${attachedPreview("bant")}
       </div>
 
-      <!-- Box 4 -->
       <div class="bg-white border border-stone-200 rounded-xl p-5 space-y-3">
         <div class="flex items-center justify-between">
           <h2 class="text-sm font-bold text-slate-900">Box 4: Commercial Verdict &amp; Next-Step Rationale</h2>
@@ -1162,9 +1370,7 @@ function renderDossierBuilder() {
               return `
               <button type="button" data-action="set-verdict" data-verdict="${key}"
                 class="p-3 rounded-lg border text-left transition ${
-                  selected
-                    ? "bg-teal-50 border-teal-600 ring-1 ring-teal-600"
-                    : "bg-white border-stone-300 hover:bg-stone-50"
+                  selected ? "bg-teal-50 border-teal-600 ring-1 ring-teal-600" : "bg-white border-stone-300 hover:bg-stone-50"
                 }">
                 <div class="text-xs font-bold text-slate-900">${escapeHtml(key.replace("_", "-"))}</div>
                 <div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(info.label.split("—")[1]?.trim() || "")}</div>
@@ -1181,7 +1387,7 @@ function renderDossierBuilder() {
       <div class="flex items-center justify-end gap-3 pt-1 pb-8">
         <button type="button" data-action="finalize-submission"
           class="px-5 py-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold shadow-sm">
-          Lock &amp; Generate Submission Dossier ✓
+          ${isTutorial ? "Finish Tutorial & Go to Real Scenarios →" : "Lock & Generate Submission Dossier ✓"}
         </button>
       </div>
     </section>
@@ -1194,7 +1400,6 @@ function renderSubmittedView(score) {
   const isFormative = session.mode === "formative";
   const askedSet = new Set(session.turns.map((t) => t.questionId));
   const unlockedFlags = getUnlockedFlags(scenario, session.turns.map((t) => t.questionId));
-
   const layer2Questions = scenario.questions.filter((q) => q.layer === 2);
 
   const renderPins = (boxKey) => {
@@ -1225,9 +1430,9 @@ function renderSubmittedView(score) {
         </button>
         ${
           isFormative
-            ? `<button type="button" data-action="reset-formative"
+            ? `<button type="button" data-action="exit-to-home"
                 class="px-3 py-2 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-slate-600 text-xs font-medium">
-                New Practice Run
+                Switch Scenario
               </button>`
             : ""
         }
@@ -1286,7 +1491,6 @@ function renderSubmittedView(score) {
         : ""
     }
 
-    <!-- Printable Discovery Dossier Card -->
     <article class="print-clean bg-white border border-stone-200 rounded-xl p-6 space-y-5 shadow-xs">
       <div class="border-b-2 border-teal-700 pb-3 flex flex-wrap justify-between items-end gap-2">
         <div>
@@ -1354,10 +1558,28 @@ function renderSubmittedView(score) {
 
 function renderModals() {
   const { scenario, session } = state;
-  if (!scenario) return "";
-
   let html = "";
-  if (state.showBriefModal) {
+
+  if (state.showRulesModal) {
+    html += `
+    <div class="fixed inset-0 z-40 bg-slate-900/50 flex items-center justify-center p-4" data-action="close-modals">
+      <div class="bg-white rounded-xl max-w-2xl w-full p-6 shadow-xl space-y-4" onclick="event.stopPropagation()">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-teal-800">INFO8019 Quick Reference</span>
+            <h2 class="text-lg font-bold text-slate-900">Rules of Engagement &amp; Scoring</h2>
+          </div>
+          <button type="button" data-action="close-modals" class="text-slate-400 hover:text-slate-700 text-lg leading-none">✕</button>
+        </div>
+        ${renderRulesCardsHtml()}
+        <div class="flex justify-end pt-2">
+          <button type="button" data-action="close-modals" class="px-4 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-semibold">Back to Workbench</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  if (state.showBriefModal && scenario) {
     html += `
     <div class="fixed inset-0 z-40 bg-slate-900/50 flex items-center justify-center p-4" data-action="close-modals">
       <div class="bg-white rounded-xl max-w-xl w-full p-6 shadow-xl space-y-4" onclick="event.stopPropagation()">
@@ -1383,7 +1605,7 @@ function renderModals() {
     </div>`;
   }
 
-  if (state.showTranscriptModal && session) {
+  if (state.showTranscriptModal && scenario && session) {
     html += `
     <div class="fixed inset-0 z-40 bg-slate-900/50 flex items-center justify-center p-4" data-action="close-modals">
       <div class="bg-white rounded-xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-xl overflow-hidden" onclick="event.stopPropagation()">
@@ -1446,9 +1668,7 @@ function render() {
 // =========================================================
 function attachDynamicListeners() {
   const setupForm = document.getElementById("setup-form");
-  if (setupForm) {
-    setupForm.addEventListener("submit", handleStartSession);
-  }
+  if (setupForm) setupForm.addEventListener("submit", handleStartSession);
 
   const customInput = document.getElementById("custom-scenario-input");
   if (customInput) {
@@ -1457,9 +1677,7 @@ function attachDynamicListeners() {
       if (!file) return;
       try {
         const parsed = JSON.parse(await file.text());
-        if (!parsed.stakeholders || !parsed.questions) {
-          throw new Error("Invalid scenario JSON structure.");
-        }
+        if (!parsed.stakeholders || !parsed.questions) throw new Error("Invalid scenario JSON structure.");
         state.customScenarioJson = parsed;
         state.customScenarioName = parsed.title || file.name;
         state.setupError = "";
@@ -1481,12 +1699,16 @@ appEl.addEventListener("click", (e) => {
     state.setupMode = target.dataset.mode;
     state.setupError = "";
     render();
+  } else if (action === "clear-custom-json") {
+    state.customScenarioJson = null;
+    state.customScenarioName = "";
+    render();
   } else if (action === "select-stakeholder") {
     const id = target.dataset.stakeholderId;
     state.session.activeStakeholderId = id;
     state.unseenUnlockStakeholders.delete(id);
     state.topicFilter = "all";
-    saveSession(state.session);
+    if (!state.scenario?.isTutorial) saveSession(state.session);
     render();
   } else if (action === "set-topic") {
     state.topicFilter = target.dataset.topic;
@@ -1494,15 +1716,14 @@ appEl.addEventListener("click", (e) => {
   } else if (action === "ask-question") {
     handleAskQuestion(target.dataset.questionId);
   } else if (action === "toggle-pin") {
-    handleTogglePin(
-      target.dataset.quoteId,
-      target.dataset.questionId,
-      target.dataset.stakeholderId
-    );
+    handleTogglePin(target.dataset.quoteId, target.dataset.questionId, target.dataset.stakeholderId);
   } else if (action === "remove-pin") {
     handleRemovePin(target.dataset.quoteId);
   } else if (action === "toggle-brief") {
     state.showBriefModal = !state.showBriefModal;
+    render();
+  } else if (action === "toggle-rules") {
+    state.showRulesModal = !state.showRulesModal;
     render();
   } else if (action === "toggle-transcript") {
     state.showTranscriptModal = !state.showTranscriptModal;
@@ -1510,17 +1731,17 @@ appEl.addEventListener("click", (e) => {
   } else if (action === "close-modals") {
     state.showBriefModal = false;
     state.showTranscriptModal = false;
+    state.showRulesModal = false;
     render();
   } else if (action === "move-to-writeup") {
     handleMoveToWriteup();
   } else if (action === "set-bant-status") {
-    const key = target.dataset.bantKey;
-    state.session.dossier.bant[key].status = target.dataset.status;
-    saveSession(state.session);
+    state.session.dossier.bant[target.dataset.bantKey].status = target.dataset.status;
+    if (!state.scenario?.isTutorial) saveSession(state.session);
     render();
   } else if (action === "set-verdict") {
     state.session.dossier.verdict = target.dataset.verdict;
-    saveSession(state.session);
+    if (!state.scenario?.isTutorial) saveSession(state.session);
     render();
   } else if (action === "finalize-submission") {
     handleFinalizeSubmission();
@@ -1530,6 +1751,8 @@ appEl.addEventListener("click", (e) => {
     window.print();
   } else if (action === "reset-formative") {
     handleResetFormative();
+  } else if (action === "exit-to-home") {
+    handleReturnToHome("formative");
   }
 });
 
@@ -1537,6 +1760,8 @@ appEl.addEventListener("change", (e) => {
   const target = e.target;
   if (target.dataset.action === "reassign-pin") {
     handleReassignPin(target.dataset.quoteId, target.value);
+  } else if (target.dataset.action === "select-formative-scenario") {
+    state.selectedFormativeId = target.value;
   }
 });
 
@@ -1547,7 +1772,7 @@ appEl.addEventListener("input", (e) => {
   if (target.dataset.dossierField) {
     const field = target.dataset.dossierField;
     state.session.dossier[field] = target.value;
-    saveSession(state.session);
+    if (!state.scenario.isTutorial) saveSession(state.session);
 
     const limits = state.scenario.dossierConfig.wordLimits;
     const wc = countWords(target.value);
@@ -1571,9 +1796,8 @@ appEl.addEventListener("input", (e) => {
       }
     }
   } else if (target.dataset.bantEvidence) {
-    const key = target.dataset.bantEvidence;
-    state.session.dossier.bant[key].evidence = target.value;
-    saveSession(state.session);
+    state.session.dossier.bant[target.dataset.bantEvidence].evidence = target.value;
+    if (!state.scenario.isTutorial) saveSession(state.session);
   }
 });
 
